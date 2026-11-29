@@ -1,0 +1,15 @@
+[project]
+name = "audit-retention"
+version = "1.0.0"
+description = "Audit data retention policy and monthly archive service"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115,<0.116",
+    "uvicorn>=0.30",
+    "SQLAlchemy>=2.0.30,<2.1",
+    "psycopg[binary]>=3.1",
+    "pydantic>=2.7",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
