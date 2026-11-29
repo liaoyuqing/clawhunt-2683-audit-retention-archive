@@ -1,12 +1,12 @@
 === AC1 hash chain + independent archive verification ===
 archive object key      : audit-archive/org=demo-org/site=demo-site/2024-11.tar.gz
 records archived        : 8
-first hash (manifest)   : 4a82d5c6fa550d3df6eb8ee3e05382e16f67b6112f1f56719bb9b0a817d639db
-last hash  (manifest)   : 989a76638db5798b36e7b4b7297cbb0abafc68709adcb2cc44cf2b038fcb45fe
+first hash (manifest)   : a8bbc50aec678c73df46c43d99c88c4ac82a14da7ec5680e48bba6c96ac5cd01
+last hash  (manifest)   : f3f70c0e65122d8f748f85b64c0e7e779c3177639610960887aad0472cbff42c
 first prev hash         : dcf922f6be0b326c42b95fa6a7b241683cb2594c2dfcf9b2b8ec45d5125875c5
 verify from bytes alone : OK checked=8 mismatches=0
 verify after tampering  : RED checked=8 mismatches=1
-first mismatch detail   : [{"seq": 4, "kind": "record_hash", "expected": "137fdbe8145e3dcd79c22f9678fe443d63d8c48800db2f87d72719084cc5e7b2", "actual": "b4cb3af7a18dbf2d8572f48e8b442d4f4db2846aba0da8fce17ca9b41428aad6"}]
+first mismatch detail   : [{"seq": 4, "kind": "record_hash", "expected": "77b54cb13e63086421f23e8d6d96ea385856e346b5aa72da6857198886dcbfe6", "actual": "01efb84976c990f86c56ed737975e2c09464e27d10d9b2af84a991f040d76c20"}]
 
 === AC2 two-administrator confirmation ===
 policy before           : 18 months
@@ -18,4 +18,4 @@ normal role purge       : 403 PermissionDenied
 archive_job purge        : dropped=True partition=audit_log_202411
 online rows after purge : 0
 
-demo finished
+demo finished

@@ -36,6 +36,8 @@ app/
   db.py                 引擎与会话
   permissions.py        角色与权限矩阵
   identity.py           X-Agent-Token 签名校验（HMAC，fail-closed）
+  hashing.py            纯标准库哈希链原语（可离线运行）
+  selfcheck.py          python -m app.selfcheck 离线自检
   schema.py             建表与分区父表
   storage.py            归档对象存储（本地目录，可换对象存储）
   models/               audit_log / retention / archive 的 ORM 模型
@@ -47,7 +49,7 @@ app/
     retention_policy.py 保留期计算
     periods.py          月度分区辅助
 scripts/demo_ac.py      三条验收的端到端证据脚本
-tests/                  69 个用例
+tests/                  73 个用例
 ```
 
 ## 调用方身份（签名令牌）
@@ -84,11 +86,19 @@ sig = hmac_sha256(AUDIT_TOKEN_SECRET, "<agent_id>|<role>|<ts>")   # 小写十六
 ```
 pip install -r requirements.txt
 # 准备一个可连接的 PostgreSQL，设置 DATABASE_URL 与 TEST_PG_HOST/TEST_PG_PORT
-pytest -q              # 69 个用例
+pytest -q              # 73 个用例
+python -m app.selfcheck    # 离线自检：clean ok=True checked=2 / 篡改后 mismatches=1
 python scripts/demo_ac.py   # 三条验收的实测输出
 ```
 
 测试库名、归档目录均为临时资源，测试数据全部为虚构内容。
+
+## 离线自检
+
+`python -m app.selfcheck` 只用标准库、不连库不联网：构造两条记录跑整条哈希链，再篡改
+一条做反向对照，输出 `clean: ok=True checked=2 mismatches=0` 与
+`tampered: ok=False checked=2 mismatches=1`，最后打印 `SELFCHECK OK`。它把“归档文件
+不连库也能独立复算校验”这一能力做成可离线复现的确定性证据。
 
 ## 安全约束
 
