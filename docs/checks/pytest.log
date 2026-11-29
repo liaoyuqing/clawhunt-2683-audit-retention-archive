@@ -1,0 +1,16 @@
+python.exe : C:\Users\Administrator\.venvs\hf-bgm\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarn
+ing: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+At line:1 char:360
++ ... alue"; $o = & "C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.ex ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (C:\Users\Admini...cope" is unset.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+The event loop scope for asynchronous fixtures will default to the fixture scope. Future versions of pytest-asyncio wil
+l default the loop scope for asynchronous fixtures to "function" scope. Set the default fixture loop scope explicitly i
+n order to avoid unexpected behavior in the future. Valid fixture loop scopes are: "function", "class", "module", "pack
+age", "session". Set it to "fixture-scope" to keep the current behavior.
+
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+.....................................................................    [100%]
+69 passed in 32.55s

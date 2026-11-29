@@ -1,11 +1,16 @@
-"""HTTP surface for audit ingestion, archiving, purge and retention changes."""
-import uuid
+"""HTTP surface for audit ingestion, archiving, purge and retention changes.
 
+Authorization is driven by a signed X-Agent-Token (see app.identity). The old
+plaintext X-Role header is not trusted at all: if a request carries X-Role it is
+rejected with 403, so a client can never promote itself by editing a header.
+The role used for permission checks is the one bound into the signed token.
+"""
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
+import app.identity as identity
 from app.config import load_settings
 from app.db import configure, new_session
 from app.models.audit_log import AuditLog
@@ -43,11 +48,19 @@ class ConfirmationIn(BaseModel):
     decision: str = "confirm"
 
 
-def _role(x_role: str = Header(default="normal")) -> Role:
+def _principal(x_agent_token: str = Header(default=""),
+               x_role: str = Header(default="")) -> tuple[str, Role]:
+    """Resolve the caller from a signed token. Plaintext X-Role is refused."""
+    if x_role:
+        raise HTTPException(
+            status_code=403,
+            detail="plaintext X-Role header is not accepted; present a signed X-Agent-Token",
+        )
     try:
-        return Role(x_role)
-    except ValueError:
-        raise HTTPException(status_code=403, detail="unknown role")
+        agent_id, role_value = identity.verify_token(x_agent_token)
+    except identity.IdentityError as exc:
+        raise HTTPException(status_code=403, detail=str(exc))
+    return agent_id, Role(role_value)
 
 
 def _session(request: Request):
@@ -64,6 +77,10 @@ def _session(request: Request):
 
 def create_app(settings=None) -> FastAPI:
     settings = settings or load_settings()
+    identity.configure(
+        getattr(settings, "audit_token_secret", "") or identity.env_secret(),
+        getattr(settings, "audit_token_ttl_seconds", None) or identity.env_ttl(),
+    )
     configure(settings.database_url)
     app = FastAPI(title="audit-retention")
     app.state.settings = settings
@@ -81,7 +98,8 @@ def create_app(settings=None) -> FastAPI:
         return {"status": "ok"}
 
     @app.post("/audit/logs", status_code=201)
-    def append_log(body: AuditLogIn, role: Role = Depends(_role), session=Depends(_session)):
+    def append_log(body: AuditLogIn, principal=Depends(_principal), session=Depends(_session)):
+        _, role = principal
         require_permission(role, Permission.AUDIT_WRITE)
         record = hash_chain.append_audit_record(
             session,
@@ -98,7 +116,8 @@ def create_app(settings=None) -> FastAPI:
                 "prev_hash": record.prev_hash}
 
     @app.get("/audit/logs")
-    def list_logs(chain_id: str, role: Role = Depends(_role), session=Depends(_session)):
+    def list_logs(chain_id: str, principal=Depends(_principal), session=Depends(_session)):
+        _, role = principal
         require_permission(role, Permission.AUDIT_READ)
         rows = session.execute(
             select(AuditLog).where(AuditLog.chain_id == chain_id).order_by(AuditLog.seq)
@@ -106,7 +125,8 @@ def create_app(settings=None) -> FastAPI:
         return {"items": [hash_chain._record_entry(row) for row in rows]}
 
     @app.post("/audit/archive/run")
-    def run_archive(body: ArchiveRunIn, role: Role = Depends(_role), session=Depends(_session)):
+    def run_archive(body: ArchiveRunIn, principal=Depends(_principal), session=Depends(_session)):
+        _, role = principal
         require_permission(role, Permission.AUDIT_ARCHIVE)
         months = body.retention_months or settings.audit_retention_months
         return archive_service.run_archive_job(
@@ -119,13 +139,15 @@ def create_app(settings=None) -> FastAPI:
         )
 
     @app.get("/audit/archive/verify")
-    def verify_archive(object_key: str, role: Role = Depends(_role)):
-        require_permission(role, "audit:read")
+    def verify_archive(object_key: str, principal=Depends(_principal)):
+        _, role = principal
+        require_permission(role, Permission.AUDIT_READ)
         data = app.state.storage.get(object_key)
         return hash_chain.verify_archive_bytes(data)
 
     @app.delete("/audit/logs/partitions/{month}")
-    def delete_partition(month: str, role: Role = Depends(_role), session=Depends(_session)):
+    def delete_partition(month: str, principal=Depends(_principal), session=Depends(_session)):
+        _, role = principal
         try:
             require_permission(role, Permission.AUDIT_PURGE)
         except PermissionDenied as exc:
@@ -140,7 +162,9 @@ def create_app(settings=None) -> FastAPI:
         )
 
     @app.post("/retention/requests", status_code=201)
-    def create_request(body: RetentionRequestIn, role: Role = Depends(_role), session=Depends(_session)):
+    def create_request(body: RetentionRequestIn, principal=Depends(_principal),
+                       session=Depends(_session)):
+        _, role = principal
         try:
             request = retention.request_change(
                 session, role=role, org_id=body.org_id, new_months=body.new_months,
@@ -152,8 +176,9 @@ def create_app(settings=None) -> FastAPI:
                 "old_months": request.old_months, "new_months": request.new_months}
 
     @app.post("/retention/requests/{request_id}/confirmations")
-    def confirm(request_id: str, body: ConfirmationIn, role: Role = Depends(_role),
+    def confirm(request_id: str, body: ConfirmationIn, principal=Depends(_principal),
                 session=Depends(_session)):
+        _, role = principal
         try:
             return retention.confirm(
                 session, role=role, request_id=request_id, admin_id=body.admin_id,

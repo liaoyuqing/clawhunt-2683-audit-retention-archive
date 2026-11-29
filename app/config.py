@@ -8,6 +8,7 @@ from dataclasses import dataclass
 
 DEFAULT_RETENTION_MONTHS = 18
 DEFAULT_ARCHIVE_ROOT = "archive_store"
+DEFAULT_TOKEN_TTL_SECONDS = 300
 
 
 @dataclass(frozen=True)
@@ -18,6 +19,8 @@ class Settings:
     audit_retention_months: int
     redis_url: str
     archive_compression: str
+    audit_token_secret: str = ""
+    audit_token_ttl_seconds: int = DEFAULT_TOKEN_TTL_SECONDS
 
 
 def load_settings(environ=None) -> Settings:
@@ -31,4 +34,8 @@ def load_settings(environ=None) -> Settings:
         ),
         redis_url=env.get("REDIS_URL", ""),
         archive_compression=env.get("ARCHIVE_COMPRESSION", "gzip"),
+        audit_token_secret=env.get("AUDIT_TOKEN_SECRET", ""),
+        audit_token_ttl_seconds=int(
+            env.get("AUDIT_TOKEN_TTL_SECONDS", str(DEFAULT_TOKEN_TTL_SECONDS))
+        ),
     )

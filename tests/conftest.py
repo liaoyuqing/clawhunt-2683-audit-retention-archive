@@ -88,3 +88,23 @@ def storage(tmp_path):
     from app.storage import LocalObjectStorage
 
     return LocalObjectStorage(tmp_path / "archive_store")
+
+TEST_TOKEN_SECRET = "unit-test-secret-value"
+
+
+@pytest.fixture(scope="session", autouse=True)
+def configure_identity():
+    """Bind a deterministic signing secret for the whole test session."""
+    import app.identity as identity
+
+    identity.configure(TEST_TOKEN_SECRET, 300)
+    yield
+
+
+def make_token(agent_id: str, role: str, *, ttl_seconds: int = 300, now: int | None = None) -> str:
+    """Sign a token the same way production callers do, for header use."""
+    import app.identity as identity
+
+    return identity.mint_token(
+        agent_id, role, secret=TEST_TOKEN_SECRET, ttl_seconds=ttl_seconds, now=now
+    )

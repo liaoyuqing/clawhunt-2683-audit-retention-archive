@@ -35,6 +35,7 @@ app/
   config.py             全部配置从环境变量读取
   db.py                 引擎与会话
   permissions.py        角色与权限矩阵
+  identity.py           X-Agent-Token 签名校验（HMAC，fail-closed）
   schema.py             建表与分区父表
   storage.py            归档对象存储（本地目录，可换对象存储）
   models/               audit_log / retention / archive 的 ORM 模型
@@ -46,8 +47,24 @@ app/
     retention_policy.py 保留期计算
     periods.py          月度分区辅助
 scripts/demo_ac.py      三条验收的端到端证据脚本
-tests/                  54 个用例
+tests/                  69 个用例
 ```
+
+## 调用方身份（签名令牌）
+
+所有 HTTP 接口都不信任明文角色头。调用方必须携带 `X-Agent-Token`，取值格式：
+
+```
+<agent_id>.<role>.<ts>.<sig>
+sig = hmac_sha256(AUDIT_TOKEN_SECRET, "<agent_id>|<role>|<ts>")   # 小写十六进制
+```
+
+- `ts` 为 Unix 秒级时间戳，超出 `AUDIT_TOKEN_TTL_SECONDS`（默认 300）即拒绝；
+- `role` 必须在白名单（admin / archive_job / auditor / normal）内；
+- 签名用 `hmac.compare_digest` 常量时间比较，角色只有在签名与时效都通过后才生效；
+- 明文 `X-Role` 头一旦出现即返回 403，杜绝伪造提权；
+- `AUDIT_TOKEN_SECRET` 只从环境变量读取，未配置时应用**启动即失败**（fail-closed），
+  绝不退回信任明文头。
 
 ## 环境变量
 
@@ -58,14 +75,16 @@ tests/                  54 个用例
 | `ARCHIVE_STORAGE_ROOT` | 归档存储根目录 | `archive_store` |
 | `ARCHIVE_BUCKET` | 归档区名称 | `audit-archive` |
 | `ARCHIVE_COMPRESSION` | 压缩方式 | `gzip` |
-| `REDIS_URL` | 预留缓存连接 | 本地默认 |
+| `REDIS_URL` | 预留缓存连接 | 空 |
+| `AUDIT_TOKEN_SECRET` | 令牌签名密钥（必填） | 无（缺失则启动失败） |
+| `AUDIT_TOKEN_TTL_SECONDS` | 令牌有效期（秒） | `300` |
 
 ## 本地运行与测试
 
 ```
 pip install -r requirements.txt
 # 准备一个可连接的 PostgreSQL，设置 DATABASE_URL 与 TEST_PG_HOST/TEST_PG_PORT
-pytest -q              # 54 个用例
+pytest -q              # 69 个用例
 python scripts/demo_ac.py   # 三条验收的实测输出
 ```
 
