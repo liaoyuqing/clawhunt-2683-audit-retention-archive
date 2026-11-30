@@ -103,6 +103,19 @@ def test_reorder_detected():
     assert report["ok"] is False
 
 
+def test_tampered_genesis_anchor_detected():
+    entries = _chain(3)
+    # Rewrite the genesis anchor and recompute the first record's hash so the
+    # internal links still line up; only the genesis anchor check can catch it.
+    entries[0]["prev_hash"] = "a" * 64
+    entries[0]["record_hash"] = hash_chain.compute_record_hash(
+        entries[0]["prev_hash"], hash_chain.hash_input_from_entry(entries[0])
+    )
+    report = hash_chain.verify_entries(entries)
+    assert report["ok"] is False
+    assert any(item["kind"] == "genesis" for item in report["mismatches"])
+
+
 def test_empty_chain_is_ok():
     report = hash_chain.verify_entries([])
     assert report["ok"] is True

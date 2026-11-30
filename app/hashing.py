@@ -51,7 +51,17 @@ def verify_entries(entries: list[dict]) -> dict:
         return report
     report["first_prev_hash"] = entries[0]["prev_hash"]
     report["first_hash"] = entries[0]["record_hash"]
-    expected_prev = entries[0]["prev_hash"]
+    # Anchor the chain to the fixed genesis value. Without this the first
+    # record's prev_hash would only ever be compared against itself, so a
+    # rewritten genesis (with a matching recomputed record_hash) would slip
+    # through undetected.
+    expected_prev = GENESIS_HASH
+    if entries[0]["prev_hash"] != GENESIS_HASH:
+        report["ok"] = False
+        report["mismatches"].append(
+            {"seq": entries[0].get("seq"), "kind": "genesis",
+             "expected": GENESIS_HASH, "actual": entries[0]["prev_hash"]}
+        )
     for index, entry in enumerate(entries):
         recomputed = compute_record_hash(expected_prev, hash_input_from_entry(entry))
         report["checked"] = index + 1
