@@ -16,6 +16,25 @@ def test_partition_name():
     assert periods.partition_name(2025, 3) == "audit_log_202503"
 
 
+def test_partition_name_rejects_non_canonical_shape():
+    """The name is interpolated into DDL identifiers, so shape is enforced."""
+    import pytest
+
+    for bad_year in (-1, 1000000000, -1000000):
+        with pytest.raises(ValueError):
+            periods.partition_name(bad_year, 3)
+    # A non-int corrupts the %04d formatting and breaks the shape check too.
+    with pytest.raises((ValueError, TypeError)):
+        periods.partition_name("2025", 3)
+
+
+def test_partition_name_is_canonical_for_valid_input():
+    for year, month in ((2024, 11), (2026, 12), (1999, 1)):
+        name = periods.partition_name(year, month)
+        assert name == "audit_log_%04d%02d" % (year, month)
+        assert len(name) == len("audit_log_") + 6
+
+
 def test_month_key_roundtrip():
     value = datetime(2024, 7, 15, tzinfo=timezone.utc)
     assert periods.month_key(value) == "2024-07"

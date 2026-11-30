@@ -1,4 +1,5 @@
 """Monthly period helpers and PostgreSQL partition management."""
+import re
 from datetime import datetime, timezone
 
 from sqlalchemy import text
@@ -28,8 +29,18 @@ def parse_month_key(value: str):
     return int(year), int(month)
 
 
+_PARTITION_NAME_RE = re.compile(r"^audit_log_[0-9]{4}[0-9]{2}$")
+
+
 def partition_name(year: int, month: int) -> str:
-    return "audit_log_%04d%02d" % (year, month)
+    name = "audit_log_%04d%02d" % (year, month)
+    # The name is interpolated into DDL identifiers below, so assert the exact
+    # expected shape before it ever reaches a statement. Any drift (a caller
+    # passing a non-int, a renamed convention) fails here instead of producing
+    # a DDL statement with an unvalidated identifier.
+    if not _PARTITION_NAME_RE.match(name):
+        raise ValueError("unsafe partition name: %r" % (name,))
+    return name
 
 
 def _sql_literal(value: datetime) -> str:
