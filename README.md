@@ -38,7 +38,7 @@ app/
   identity.py           X-Agent-Token 签名校验（HMAC，fail-closed）
   hashing.py            纯标准库哈希链原语（可离线运行）
   selfcheck.py          python -m app.selfcheck 离线自检
-  schema.py             建表与分区父表
+  schema.py             兼容垫片：create_schema() 直接跑 alembic upgrade head
   storage.py            归档对象存储（本地目录，可换对象存储）
   models/               audit_log / retention / archive 的 ORM 模型
   services/
@@ -49,8 +49,36 @@ app/
     retention_policy.py 保留期计算
     periods.py          月度分区辅助
 scripts/demo_ac.py      三条验收的端到端证据脚本
-tests/                  73 个用例
+migrations/             Alembic 迁移链（0001 建全表，含分区父表，upgrade+downgrade）
+alembic.ini            Alembic 配置（URL 从 DATABASE_URL 读取）
+tests/                  76 个用例
 ```
+
+## 数据库迁移（Alembic）
+
+表结构由 Alembic 迁移链权威定义，集成方只需：
+
+```
+export DATABASE_URL=postgresql+psycopg://USER:PASSWORD@HOST:PORT/DBNAME
+alembic upgrade head
+```
+
+- `migrations/versions/0001_initial_schema.py` 从零建出全部对象：`audit_log` 分区父表
+  （复合主键 `(id, created_at)` + `PARTITION BY RANGE (created_at)` + 索引
+  `ix_audit_log_chain_seq` / `ix_audit_log_org_created`），以及 `audit_archive`、
+  `retention_policy`、`retention_change_request`、`retention_confirmation` 四张
+  元数据表；`downgrade()` 按创建的反序整链删回。
+- 测试夹具（`tests/conftest.py`）通过 `app.migrate.run_upgrade` 跑同一套迁移建表，
+  不再使用 `Base.metadata.create_all`，因此 CI/集成与测试看到的是同一份 schema。
+- `app/schema.py` 仅为兼容旧脚本保留：`create_schema()` 内部直接调用
+  `alembic upgrade head`，行为与迁移链完全一致。
+
+## 业务表统一字段
+
+除按时间分区的 `audit_log` 外，四张元数据表统一携带业务字段：
+`id`(UUID) / `org_id` / `site_id` / `created_at` / `created_by` / `updated_at` /
+`deleted_at`（软删除）。`deleted_at` 为 NULL 表示存活；读路径通过
+`app/services/soft_delete.py` 的 `live()` 谓词统一过滤，避免各处重复写条件。
 
 ## 调用方身份（签名令牌）
 

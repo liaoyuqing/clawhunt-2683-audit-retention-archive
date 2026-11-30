@@ -11,11 +11,15 @@ from app.models.retention import (
     RetentionPolicy,
 )
 from app.permissions import Permission, PermissionDenied, require_permission
+from app.services.soft_delete import live
 
 
 def get_policy(session, org_id: str, default_months: int = 18) -> RetentionPolicy:
     policy = session.execute(
-        select(RetentionPolicy).where(RetentionPolicy.org_id == org_id)
+        select(RetentionPolicy).where(
+            RetentionPolicy.org_id == org_id,
+            live(RetentionPolicy),
+        )
     ).scalar_one_or_none()
     if policy is None:
         policy = RetentionPolicy(
@@ -54,7 +58,8 @@ def request_change(session, *, role, org_id: str, new_months: int,
 def _load(session, request_id) -> RetentionChangeRequest:
     return session.execute(
         select(RetentionChangeRequest).where(
-            RetentionChangeRequest.id == uuid.UUID(str(request_id))
+            RetentionChangeRequest.id == uuid.UUID(str(request_id)),
+            live(RetentionChangeRequest),
         )
     ).scalar_one_or_none()
 

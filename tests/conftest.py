@@ -49,10 +49,13 @@ def database_url():
 def engine(database_url):
     configure(database_url)
     from app.db import get_engine
-    from app.schema import create_schema
+    from app.migrate import run_upgrade
 
     eng = get_engine()
-    create_schema()
+    # Build the schema through the real Alembic migration chain, not
+    # Base.metadata.create_all, so tests exercise exactly what integrators get
+    # from `alembic upgrade head`.
+    run_upgrade(database_url)
     yield eng
     eng.dispose()
 

@@ -1,12 +1,22 @@
+﻿python.exe : INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+At line:1 char:279
++ ... 2683\repo'; & "C:\Users\Administrator\.venvs\hf-bgm\Scripts\python.ex ...
++                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (INFO  [alembic....PostgresqlImpl.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial_schema, initial schema: audit_log parent partition +
+ unified metadata tables
 === AC1 hash chain + independent archive verification ===
 archive object key      : audit-archive/org=demo-org/site=demo-site/2024-11.tar.gz
 records archived        : 8
-first hash (manifest)   : a8bbc50aec678c73df46c43d99c88c4ac82a14da7ec5680e48bba6c96ac5cd01
-last hash  (manifest)   : f3f70c0e65122d8f748f85b64c0e7e779c3177639610960887aad0472cbff42c
+first hash (manifest)   : 43f513aeee22183c922feb33022530ee3ed45b75d5633207e9d612c22f244c02
+last hash  (manifest)   : ce3af88cb8a6abcfc39428be4ca57572f9c99bc4e653e4080065dd6d7c732fe0
 first prev hash         : dcf922f6be0b326c42b95fa6a7b241683cb2594c2dfcf9b2b8ec45d5125875c5
 verify from bytes alone : OK checked=8 mismatches=0
 verify after tampering  : RED checked=8 mismatches=1
-first mismatch detail   : [{"seq": 4, "kind": "record_hash", "expected": "77b54cb13e63086421f23e8d6d96ea385856e346b5aa72da6857198886dcbfe6", "actual": "01efb84976c990f86c56ed737975e2c09464e27d10d9b2af84a991f040d76c20"}]
+first mismatch detail   : [{"seq": 4, "kind": "record_hash", "expected": "48c702e13fa03a73b05381e56f341ed13428de9174ca6e32b2507121d1994975", "actual": "0428f2ffcb05e6cd1130e64cc2463301c68e36a2693071111f73d39b6ffd1573"}]
 
 === AC2 two-administrator confirmation ===
 policy before           : 18 months
@@ -18,4 +28,4 @@ normal role purge       : 403 PermissionDenied
 archive_job purge        : dropped=True partition=audit_log_202411
 online rows after purge : 0
 
-demo finished
+demo finished

@@ -1,4 +1,10 @@
-"""Retention policy and the two-admin change workflow."""
+"""Retention policy and the two-admin change workflow.
+
+Every table carries the project's unified business columns: id (UUID), org_id,
+site_id, created_at, created_by, updated_at and deleted_at. deleted_at doubles
+as the soft-delete marker (NULL means live); see app/services/soft_delete.py for
+the shared predicate used on read paths.
+"""
 import uuid
 from datetime import datetime
 
@@ -22,12 +28,17 @@ class RetentionPolicy(Base):
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     org_id: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    site_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     retention_months: Mapped[int] = mapped_column(Integer, nullable=False, default=18)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_by: Mapped[str] = mapped_column(String(128), nullable=False, default="system")
     updated_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
     updated_by: Mapped[str | None] = mapped_column(String(128), nullable=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
 
 class RetentionChangeRequest(Base):
@@ -44,12 +55,20 @@ class RetentionChangeRequest(Base):
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
     org_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    site_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     old_months: Mapped[int] = mapped_column(Integer, nullable=False)
     new_months: Mapped[int] = mapped_column(Integer, nullable=False)
     status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
     requested_by: Mapped[str] = mapped_column(String(128), nullable=False)
     confirmation_token: Mapped[str] = mapped_column(String(128), nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_by: Mapped[str] = mapped_column(String(128), nullable=False, default="system")
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     applied_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -71,6 +90,8 @@ class RetentionConfirmation(Base):
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
     )
+    org_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    site_id: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     request_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("retention_change_request.id", ondelete="CASCADE"),
@@ -80,6 +101,13 @@ class RetentionConfirmation(Base):
     token: Mapped[str] = mapped_column(String(128), nullable=False)
     decision: Mapped[str] = mapped_column(String(16), nullable=False, default="confirm")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_by: Mapped[str] = mapped_column(String(128), nullable=False, default="system")
+    updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     request: Mapped[RetentionChangeRequest] = relationship(
         back_populates="confirmations"

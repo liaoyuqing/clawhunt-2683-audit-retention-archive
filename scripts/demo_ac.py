@@ -16,8 +16,8 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 
 from app.db import configure
+from app.migrate import run_upgrade
 from app.permissions import PermissionDenied, Role
-from app.schema import create_schema
 from app.services import archive as archive_service
 from app.services import hash_chain, periods, purge, retention
 from app.storage import LocalObjectStorage
@@ -76,7 +76,8 @@ def main():
     from app.db import get_engine
 
     engine = get_engine()
-    create_schema()
+    # Build the schema through the real Alembic migration chain.
+    run_upgrade(url)
     factory = sessionmaker(bind=engine, expire_on_commit=False, future=True)
     session = factory()
     store_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".demo-store")
