@@ -3,6 +3,7 @@ import re
 from datetime import datetime, timezone
 
 from sqlalchemy import text
+from sqlalchemy.sql import quoted_name
 
 
 def month_start(year: int, month: int) -> datetime:
@@ -51,11 +52,15 @@ def create_month_partition(connection, year: int, month: int) -> str:
     """Create the monthly partition if it does not exist. Idempotent."""
     start, end = month_bounds(year, month)
     name = partition_name(year, month)
+    # Quote the identifier so the DDL renders it as a delimited identifier
+    # ("audit_log_YYYYMM"); combined with partition_name()'s strict shape
+    # assertion this closes any identifier-injection path in CREATE.
+    ident = quoted_name(name, quote=True)
     connection.execute(
         text(
             "CREATE TABLE IF NOT EXISTS %s PARTITION OF audit_log "
             "FOR VALUES FROM ('%s') TO ('%s')"
-            % (name, _sql_literal(start), _sql_literal(end))
+            % (ident, _sql_literal(start), _sql_literal(end))
         )
     )
     return name
@@ -77,6 +82,9 @@ def drop_month_partition(connection, year: int, month: int) -> bool:
     ).first()
     if not exists:
         return False
-    connection.execute(text("ALTER TABLE audit_log DETACH PARTITION %s" % name))
-    connection.execute(text("DROP TABLE IF EXISTS %s" % name))
+    # Delimited identifiers via quoted_name; name already passed
+    # partition_name()'s strict ^audit_log_[0-9]{4}[0-9]{2}$ assertion.
+    ident = quoted_name(name, quote=True)
+    connection.execute(text("ALTER TABLE audit_log DETACH PARTITION %s" % ident))
+    connection.execute(text("DROP TABLE IF EXISTS %s" % ident))
     return True
